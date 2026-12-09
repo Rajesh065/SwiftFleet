@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign Up — SwiftFleet Logistics</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="auth-logo">SF</div>
+        <h1>Create Account</h1>
+        <p>Register for SwiftFleet Logistics</p>
+      </div>
+      <div class="auth-body">
+        <div class="auth-error" id="auth-error"></div>
+        <form id="signup-form">
+          <div class="form-group">
+            <label class="form-label" for="name">Full Name</label>
+            <input class="form-input" type="text" id="name" required placeholder="Your full name" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="email">Email address</label>
+            <input class="form-input" type="email" id="email" required placeholder="you@company.com" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="password">Password</label>
+            <input class="form-input" type="password" id="password" required minlength="4" placeholder="Min. 4 characters" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="confirm">Confirm Password</label>
+            <input class="form-input" type="password" id="confirm" required placeholder="Re-enter password" />
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+        </form>
+        <p style="text-align:center;margin-top:1.25rem;font-size:0.9rem;color:var(--text-muted);">
+          Already have an account?
+          <a href="login.html" style="color:var(--primary);font-weight:600;">Sign In</a>
+          &nbsp;·&nbsp;
+          <a href="index.html" style="color:var(--primary);font-weight:600;">Skip to Dashboard</a>
+        </p>
+      </div>
+      <div class="auth-footer">&copy; 2026 SwiftFleet Logistics</div>
+    </div>
+  </div>
+  <script src="js/auth.js"></script>
+  <script>
+    FleetAuth.ensureDefaultUser();
+    document.getElementById('signup-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var errorEl = document.getElementById('auth-error');
+      errorEl.classList.remove('show');
+      errorEl.textContent = '';
+      var password = document.getElementById('password').value;
+      var confirm = document.getElementById('confirm').value;
+      if (password !== confirm) {
+        errorEl.textContent = 'Passwords do not match';
+        errorEl.classList.add('show');
+        return;
+      }
+      var result = FleetAuth.signup(
+        document.getElementById('name').value,
+        document.getElementById('email').value,
+        password
+      );
+      if (result.ok) {
+        window.location.href = 'index.html';
+      } else {
+        errorEl.textContent = result.error || 'Sign up failed';
+        errorEl.classList.add('show');
+      }
+    });
+  </script>
+</body>
+</html>

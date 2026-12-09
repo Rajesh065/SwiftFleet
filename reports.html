@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  
+  <script src="js/auth-guard.js"></script>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reports — SwiftFleet Logistics</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+  <div class="app-layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header"><div class="sidebar-logo">SF</div><div><div class="sidebar-title" data-company-name>SwiftFleet</div><div class="sidebar-subtitle">Logistics OS</div></div></div>
+      <nav class="sidebar-nav" id="sidebar-nav"></nav>
+    </aside>
+    <div class="main-content">
+      <header class="topbar">
+        <div class="topbar-left"><button class="menu-toggle icon-btn" id="menu-toggle"></button><h1 class="page-title">Reports</h1></div>
+        <div class="topbar-right"><button class="icon-btn" id="theme-toggle"></button><div class="user-menu"><div class="avatar">AD</div><div class="user-info"><span class="user-name">Admin User</span><span class="user-role">Fleet Manager</span></div></div></div>
+      </header>
+      <main class="content">
+        <div class="stats-grid mb-4" id="report-stats"></div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Fleet Utilization by Type</h2></div>
+            <div class="card-body"><div class="chart-container"><canvas id="typeChart"></canvas></div></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Trip Status Breakdown</h2></div>
+            <div class="card-body"><div class="chart-container"><canvas id="tripStatusChart"></canvas></div></div>
+          </div>
+        </div>
+        <div class="card mt-4">
+          <div class="card-header"><h2 class="card-title">Quick Summary</h2></div>
+          <div class="card-body" id="summary-text"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="js/data-vehicles.js"></script>
+  <script src="js/data-drivers.js"></script>
+  <script src="js/data-trips.js"></script>
+  <script src="js/data-fuel.js"></script>
+  <script src="js/data-maintenance.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    FleetStore.init(); initLayout('reports');
+    document.getElementById('menu-toggle').innerHTML = getIcon('menu');
+    var v = FleetStore.vehicles, t = FleetStore.trips, f = FleetStore.fuel, m = FleetStore.maintenance;
+    var totalRevenue = t.filter(function (x) { return x.status === 'Completed'; }).reduce(function (s, x) { return s + x.fare; }, 0);
+    var totalFuelCost = f.reduce(function (s, x) { return s + x.totalCost; }, 0);
+    var totalMaintCost = m.reduce(function (s, x) { return s + x.cost; }, 0);
+    document.getElementById('report-stats').innerHTML =
+      '<div class="stat-card"><div class="stat-icon green">' + getIcon('bar-chart-3') + '</div><div class="stat-content"><div class="stat-label">Trip Revenue (Completed)</div><div class="stat-value">' + FleetUtils.formatCurrency(totalRevenue) + '</div></div></div>' +
+      '<div class="stat-card"><div class="stat-icon amber">' + getIcon('fuel') + '</div><div class="stat-content"><div class="stat-label">Fuel Spend</div><div class="stat-value">' + FleetUtils.formatCurrency(totalFuelCost) + '</div></div></div>' +
+      '<div class="stat-card"><div class="stat-icon red">' + getIcon('wrench') + '</div><div class="stat-content"><div class="stat-label">Maintenance Cost</div><div class="stat-value">' + FleetUtils.formatCurrency(totalMaintCost) + '</div></div></div>' +
+      '<div class="stat-card"><div class="stat-icon blue">' + getIcon('truck') + '</div><div class="stat-content"><div class="stat-label">Fleet Size</div><div class="stat-value">' + FleetUtils.formatNumber(v.length) + '</div></div></div>';
+    var typeCounts = {};
+    v.forEach(function (x) { typeCounts[x.type] = (typeCounts[x.type] || 0) + 1; });
+    new Chart(document.getElementById('typeChart'), {
+      type: 'pie',
+      data: { labels: Object.keys(typeCounts), datasets: [{ data: Object.values(typeCounts), backgroundColor: ['#0f766e','#3b82f6','#f59e0b','#ef4444','#8b5cf6','#10b981','#64748b','#ec4899'] }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+    });
+    var tripStatus = {};
+    t.forEach(function (x) { tripStatus[x.status] = (tripStatus[x.status] || 0) + 1; });
+    new Chart(document.getElementById('tripStatusChart'), {
+      type: 'bar',
+      data: { labels: Object.keys(tripStatus), datasets: [{ label: 'Trips', data: Object.values(tripStatus), backgroundColor: '#0f766e', borderRadius: 6 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+    });
+    document.getElementById('summary-text').innerHTML =
+      '<p class="mb-4">This fleet management system tracks <strong>' + FleetUtils.formatNumber(v.length) + '</strong> vehicles and <strong>' + FleetUtils.formatNumber(FleetStore.drivers.length) + '</strong> drivers.</p>' +
+      '<p class="mb-4">There are currently <strong>' + FleetUtils.formatNumber(t.filter(function(x){return x.status==="In Progress";}).length) + '</strong> trips in progress and <strong>' + FleetUtils.formatNumber(t.filter(function(x){return x.status==="Completed";}).length) + '</strong> completed trips generating approximately <strong>' + FleetUtils.formatCurrency(totalRevenue) + '</strong> in revenue.</p>' +
+      '<p>Fuel expenditure stands at <strong>' + FleetUtils.formatCurrency(totalFuelCost) + '</strong> and maintenance costs at <strong>' + FleetUtils.formatCurrency(totalMaintCost) + '</strong>.</p>';
+  </script>
+</body>
+</html>

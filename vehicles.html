@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  
+  <script src="js/auth-guard.js"></script>
+<meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vehicles — SwiftFleet Logistics</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+  <div class="app-layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">SF</div>
+        <div><div class="sidebar-title" data-company-name>SwiftFleet</div><div class="sidebar-subtitle">Logistics OS</div></div>
+      </div>
+      <nav class="sidebar-nav" id="sidebar-nav"></nav>
+    </aside>
+    <div class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle icon-btn" id="menu-toggle"></button>
+          <h1 class="page-title">Vehicles</h1>
+        </div>
+        <div class="topbar-right">
+          <button class="icon-btn" id="theme-toggle"></button>
+          <div class="user-menu"><div class="avatar">AD</div><div class="user-info"><span class="user-name">Admin User</span><span class="user-role">Fleet Manager</span></div></div>
+        </div>
+      </header>
+      <main class="content">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Vehicle Fleet</h2>
+            <button class="btn btn-primary" id="btn-add-vehicle"><span id="plus-icon"></span> Add Vehicle</button>
+          </div>
+          <div class="card-body">
+            <div class="filters-bar">
+              <input type="search" class="form-input" id="search-input" placeholder="Search plate, make, model..." />
+              <select class="form-select" id="filter-status">
+                <option value="">All Statuses</option>
+                <option>Available</option><option>On Trip</option><option>Maintenance</option><option>Idle</option><option>Out of Service</option>
+              </select>
+              <select class="form-select" id="filter-type">
+                <option value="">All Types</option>
+                <option>Truck</option><option>Van</option><option>Sedan</option><option>SUV</option>
+                <option>Trailer</option><option>Bus</option><option>Pickup</option><option>Refrigerated Truck</option>
+              </select>
+            </div>
+            <div class="table-wrapper">
+              <table class="data-table">
+                <thead>
+                  <tr><th>ID / Plate</th><th>Vehicle</th><th>Type</th><th>Status</th><th>Location</th><th>Fuel</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="vehicles-tbody"></tbody>
+              </table>
+            </div>
+            <div class="pagination" id="pagination"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="vehicle-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-title">Add Vehicle</h3>
+        <button class="icon-btn" id="modal-close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="vehicle-form">
+          <input type="hidden" id="veh-id" />
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Plate Number</label><input class="form-input" id="veh-plate" required /></div>
+            <div class="form-group"><label class="form-label">Type</label>
+              <select class="form-select" id="veh-type" required>
+                <option>Truck</option><option>Van</option><option>Sedan</option><option>SUV</option>
+                <option>Trailer</option><option>Bus</option><option>Pickup</option><option>Refrigerated Truck</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Make</label><input class="form-input" id="veh-make" required /></div>
+            <div class="form-group"><label class="form-label">Model</label><input class="form-input" id="veh-model" required /></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Year</label><input type="number" class="form-input" id="veh-year" min="1990" max="2030" required /></div>
+            <div class="form-group"><label class="form-label">Status</label>
+              <select class="form-select" id="veh-status">
+                <option>Available</option><option>On Trip</option><option>Maintenance</option><option>Idle</option><option>Out of Service</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Fuel Type</label>
+              <select class="form-select" id="veh-fuel">
+                <option>Diesel</option><option>Petrol</option><option>CNG</option><option>Electric</option><option>Hybrid</option>
+              </select>
+            </div>
+            <div class="form-group"><label class="form-label">Location</label><input class="form-input" id="veh-location" /></div>
+          </div>
+          <div class="form-group"><label class="form-label">Notes</label><textarea class="form-textarea" id="veh-notes"></textarea></div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="modal-cancel">Cancel</button>
+        <button class="btn btn-primary" id="modal-save">Save Vehicle</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/data-vehicles.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    FleetStore.init();
+    initLayout('vehicles');
+    document.getElementById('menu-toggle').innerHTML = getIcon('menu');
+    document.getElementById('plus-icon').innerHTML = getIcon('plus');
+    document.getElementById('modal-close').innerHTML = getIcon('x');
+
+    var currentPage = 1;
+    var filtered = FleetStore.vehicles.slice();
+    var pageSize = FleetStore.settings.pageSize || 15;
+
+    function applyFilters() {
+      var q = document.getElementById('search-input').value.toLowerCase();
+      var status = document.getElementById('filter-status').value;
+      var type = document.getElementById('filter-type').value;
+      filtered = FleetStore.vehicles.filter(function (v) {
+        if (status && v.status !== status) return false;
+        if (type && v.type !== type) return false;
+        if (q) {
+          return [v.id, v.plate, v.make, v.model, v.location].some(function (f) {
+            return f && String(f).toLowerCase().indexOf(q) !== -1;
+          });
+        }
+        return true;
+      });
+      currentPage = 1;
+      renderTable();
+    }
+
+    function renderTable() {
+      var pg = FleetUtils.paginate(filtered, currentPage, pageSize);
+      var tbody = document.getElementById('vehicles-tbody');
+      if (pg.items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state">No vehicles found</div></td></tr>';
+      } else {
+        tbody.innerHTML = pg.items.map(function (v) {
+          return '<tr>' +
+            '<td><div class="font-medium">' + v.plate + '</div><div class="text-sm text-muted">' + v.id + '</div></td>' +
+            '<td>' + v.make + ' ' + v.model + ' (' + v.year + ')</td>' +
+            '<td>' + v.type + '</td>' +
+            '<td>' + FleetUtils.statusBadge(v.status) + '</td>' +
+            '<td>' + (v.location || '—') + '</td>' +
+            '<td><div class="flex items-center gap-2"><div class="progress" style="width:60px"><div class="progress-bar" style="width:' + v.fuelLevel + '%"></div></div><span class="text-sm">' + v.fuelLevel + '%</span></div></td>' +
+            '<td><div class="flex gap-2">' +
+              '<button class="btn btn-ghost btn-icon btn-edit" data-id="' + v.id + '" title="Edit">' + getIcon('edit') + '</button>' +
+              '<button class="btn btn-ghost btn-icon btn-delete" data-id="' + v.id + '" title="Delete">' + getIcon('trash') + '</button>' +
+            '</div></td></tr>';
+        }).join('');
+      }
+      renderPagination(document.getElementById('pagination'), pg, function (p) {
+        currentPage = p;
+        renderTable();
+      });
+
+      tbody.querySelectorAll('.btn-edit').forEach(function (btn) {
+        btn.addEventListener('click', function () { openModal(btn.getAttribute('data-id')); });
+      });
+      tbody.querySelectorAll('.btn-delete').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (confirm('Delete this vehicle?')) {
+            FleetStore.vehicles = FleetStore.vehicles.filter(function (v) { return v.id !== btn.getAttribute('data-id'); });
+            FleetStore.persist('vehicles');
+            FleetUtils.toast('Vehicle deleted', 'success');
+            applyFilters();
+          }
+        });
+      });
+    }
+
+    function openModal(id) {
+      var modal = document.getElementById('vehicle-modal');
+      if (id) {
+        var v = FleetStore.vehicles.find(function (x) { return x.id === id; });
+        if (!v) return;
+        document.getElementById('modal-title').textContent = 'Edit Vehicle';
+        document.getElementById('veh-id').value = v.id;
+        document.getElementById('veh-plate').value = v.plate;
+        document.getElementById('veh-type').value = v.type;
+        document.getElementById('veh-make').value = v.make;
+        document.getElementById('veh-model').value = v.model;
+        document.getElementById('veh-year').value = v.year;
+        document.getElementById('veh-status').value = v.status;
+        document.getElementById('veh-fuel').value = v.fuelType;
+        document.getElementById('veh-location').value = v.location || '';
+        document.getElementById('veh-notes').value = v.notes || '';
+      } else {
+        document.getElementById('modal-title').textContent = 'Add Vehicle';
+        document.getElementById('vehicle-form').reset();
+        document.getElementById('veh-id').value = '';
+        document.getElementById('veh-year').value = new Date().getFullYear();
+      }
+      modal.classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('vehicle-modal').classList.remove('open');
+    }
+
+    document.getElementById('btn-add-vehicle').addEventListener('click', function () { openModal(null); });
+    document.getElementById('modal-close').addEventListener('click', closeModal);
+    document.getElementById('modal-cancel').addEventListener('click', closeModal);
+    document.getElementById('vehicle-modal').addEventListener('click', function (e) {
+      if (e.target.id === 'vehicle-modal') closeModal();
+    });
+
+    document.getElementById('modal-save').addEventListener('click', function () {
+      var id = document.getElementById('veh-id').value;
+      var data = {
+        plate: document.getElementById('veh-plate').value.trim(),
+        type: document.getElementById('veh-type').value,
+        make: document.getElementById('veh-make').value.trim(),
+        model: document.getElementById('veh-model').value.trim(),
+        year: parseInt(document.getElementById('veh-year').value, 10),
+        status: document.getElementById('veh-status').value,
+        fuelType: document.getElementById('veh-fuel').value,
+        location: document.getElementById('veh-location').value.trim(),
+        notes: document.getElementById('veh-notes').value.trim()
+      };
+      if (!data.plate || !data.make || !data.model) {
+        FleetUtils.toast('Please fill required fields', 'error');
+        return;
+      }
+      if (id) {
+        var idx = FleetStore.vehicles.findIndex(function (v) { return v.id === id; });
+        if (idx >= 0) {
+          FleetStore.vehicles[idx] = Object.assign({}, FleetStore.vehicles[idx], data);
+          FleetUtils.toast('Vehicle updated', 'success');
+        }
+      } else {
+        var newV = Object.assign({
+          id: FleetUtils.generateId('VEH'),
+          mileage: 0, capacity: 10,
+          lastService: new Date().toISOString().slice(0, 10),
+          nextService: new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10),
+          insuranceExpiry: new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10),
+          assignedDriverId: null, fuelLevel: 100, odometer: 0,
+          purchaseDate: new Date().toISOString().slice(0, 10), cost: 0
+        }, data);
+        FleetStore.vehicles.unshift(newV);
+        FleetUtils.toast('Vehicle added', 'success');
+      }
+      FleetStore.persist('vehicles');
+      closeModal();
+      applyFilters();
+    });
+
+    document.getElementById('search-input').addEventListener('input', FleetUtils.debounce(applyFilters, 250));
+    document.getElementById('filter-status').addEventListener('change', applyFilters);
+    document.getElementById('filter-type').addEventListener('change', applyFilters);
+
+    applyFilters();
+  </script>
+</body>
+</html>

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+  <script src="js/auth-guard.js"></script>
+<meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — SwiftFleet Logistics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+  <div class="app-layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">SF</div>
+        <div>
+          <div class="sidebar-title" data-company-name>SwiftFleet</div>
+          <div class="sidebar-subtitle">Logistics OS</div>
+        </div>
+      </div>
+      <nav class="sidebar-nav" id="sidebar-nav"></nav>
+    </aside>
+
+    <div class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle icon-btn" id="menu-toggle" aria-label="Menu"></button>
+          <h1 class="page-title">Dashboard</h1>
+        </div>
+        <div class="topbar-right">
+          <div class="search-box">
+            <span id="search-icon"></span>
+            <input type="search" placeholder="Search vehicles, drivers..." id="global-search" />
+          </div>
+          <button class="icon-btn" id="theme-toggle" title="Toggle theme"></button>
+          <button class="icon-btn" id="notif-btn" title="Notifications"></button>
+          <div class="user-menu">
+            <div class="avatar">AD</div>
+            <div class="user-info">
+              <span class="user-name">Admin User</span>
+              <span class="user-role">Fleet Manager</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="content">
+        <div class="stats-grid" id="stats-grid"></div>
+
+        <div class="grid-2 mb-4">
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Vehicle Status Distribution</h2></div>
+            <div class="card-body"><div class="chart-container"><canvas id="statusChart"></canvas></div></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Trips Overview (Last 7 days)</h2></div>
+            <div class="card-body"><div class="chart-container"><canvas id="tripsChart"></canvas></div></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Recent Trips</h2>
+              <a href="trips.html" class="btn btn-sm btn-ghost">View all</a>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead>
+                    <tr><th>Trip ID</th><th>Route</th><th>Status</th><th>Distance</th></tr>
+                  </thead>
+                  <tbody id="recent-trips"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Alerts & Upcoming</h2></div>
+            <div class="card-body" id="alerts-list"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Auth already checked by auth-guard.js. Load only data needed for dashboard. -->
+  <script src="js/data-vehicles.js"></script>
+  <script src="js/data-drivers.js"></script>
+  <script src="js/data-trips.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    // Initialize after all scripts loaded
+    FleetStore.init();
+    initLayout('dashboard');
+
+    document.getElementById('menu-toggle').innerHTML = getIcon('menu');
+    document.getElementById('search-icon').innerHTML = getIcon('search');
+
+    var vehicles = FleetStore.vehicles;
+    var drivers = FleetStore.drivers;
+    var trips = FleetStore.trips;
+
+    var available = vehicles.filter(function (v) { return v.status === 'Available'; }).length;
+    var onTrip = vehicles.filter(function (v) { return v.status === 'On Trip'; }).length;
+    var maintenance = vehicles.filter(function (v) { return v.status === 'Maintenance'; }).length;
+    var activeDrivers = drivers.filter(function (d) { return d.status === 'Active'; }).length;
+    var completedTrips = trips.filter(function (t) { return t.status === 'Completed'; }).length;
+    var inProgress = trips.filter(function (t) { return t.status === 'In Progress'; }).length;
+
+    document.getElementById('stats-grid').innerHTML =
+      '<div class="stat-card"><div class="stat-icon teal">' + getIcon('truck') + '</div><div class="stat-content"><div class="stat-label">Total Vehicles</div><div class="stat-value">' + FleetUtils.formatNumber(vehicles.length) + '</div><div class="stat-change up">' + available + ' available</div></div></div>' +
+      '<div class="stat-card"><div class="stat-icon blue">' + getIcon('users') + '</div><div class="stat-content"><div class="stat-label">Active Drivers</div><div class="stat-value">' + FleetUtils.formatNumber(activeDrivers) + '</div><div class="stat-change">' + drivers.length + ' total</div></div></div>' +
+      '<div class="stat-card"><div class="stat-icon amber">' + getIcon('route') + '</div><div class="stat-content"><div class="stat-label">Trips In Progress</div><div class="stat-value">' + FleetUtils.formatNumber(inProgress) + '</div><div class="stat-change up">' + completedTrips + ' completed</div></div></div>' +
+      '<div class="stat-card"><div class="stat-icon red">' + getIcon('wrench') + '</div><div class="stat-content"><div class="stat-label">In Maintenance</div><div class="stat-value">' + FleetUtils.formatNumber(maintenance) + '</div><div class="stat-change down">' + onTrip + ' on road</div></div></div>';
+
+    // Status doughnut
+    var statusCounts = {};
+    vehicles.forEach(function (v) { statusCounts[v.status] = (statusCounts[v.status] || 0) + 1; });
+    new Chart(document.getElementById('statusChart'), {
+      type: 'doughnut',
+      data: {
+        labels: Object.keys(statusCounts),
+        datasets: [{ data: Object.values(statusCounts), backgroundColor: ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#64748b'], borderWidth: 0 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+    });
+
+    // Trips bar
+    var days = [], tripCounts = [];
+    for (var i = 6; i >= 0; i--) {
+      var d = new Date(); d.setDate(d.getDate() - i);
+      days.push(d.toLocaleDateString('en-IN', { weekday: 'short' }));
+      tripCounts.push(Math.floor(Math.random() * 40) + 20);
+    }
+    new Chart(document.getElementById('tripsChart'), {
+      type: 'bar',
+      data: { labels: days, datasets: [{ label: 'Trips', data: tripCounts, backgroundColor: '#0f766e', borderRadius: 6 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+    });
+
+    // Recent trips
+    var recent = trips.slice().sort(function (a, b) { return new Date(b.startTime) - new Date(a.startTime); }).slice(0, 6);
+    document.getElementById('recent-trips').innerHTML = recent.map(function (t) {
+      return '<tr><td class="font-medium">' + t.id + '</td><td>' + t.origin + ' → ' + t.destination + '</td><td>' + FleetUtils.statusBadge(t.status) + '</td><td>' + FleetUtils.formatNumber(t.distanceKm) + ' km</td></tr>';
+    }).join('');
+
+    // Alerts
+    var alerts = [];
+    vehicles.filter(function (v) { return v.status === 'Maintenance'; }).slice(0, 3).forEach(function (v) {
+      alerts.push({ type: 'warning', text: v.plate + ' (' + v.make + ' ' + v.model + ') is under maintenance' });
+    });
+    vehicles.filter(function (v) {
+      var exp = new Date(v.insuranceExpiry);
+      var now = new Date();
+      return exp < now || (exp - now) / 86400000 < 30;
+    }).slice(0, 2).forEach(function (v) {
+      alerts.push({ type: 'danger', text: 'Insurance expiring soon: ' + v.plate });
+    });
+    if (alerts.length === 0) alerts.push({ type: 'info', text: 'All systems operating normally' });
+
+    document.getElementById('alerts-list').innerHTML = alerts.map(function (a) {
+      var cls = a.type === 'danger' ? 'danger' : (a.type === 'warning' ? 'warning' : 'info');
+      return '<div class="flex items-center gap-3" style="padding:0.6rem 0;border-bottom:1px solid var(--border);"><span class="badge badge-' + cls + '">' + a.type + '</span><span class="text-sm">' + a.text + '</span></div>';
+    }).join('');
+  </script>
+</body>
+</html>

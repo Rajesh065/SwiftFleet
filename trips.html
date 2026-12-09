@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  
+  <script src="js/auth-guard.js"></script>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trips — SwiftFleet Logistics</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+  <div class="app-layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header"><div class="sidebar-logo">SF</div><div><div class="sidebar-title" data-company-name>SwiftFleet</div><div class="sidebar-subtitle">Logistics OS</div></div></div>
+      <nav class="sidebar-nav" id="sidebar-nav"></nav>
+    </aside>
+    <div class="main-content">
+      <header class="topbar">
+        <div class="topbar-left"><button class="menu-toggle icon-btn" id="menu-toggle"></button><h1 class="page-title">Trips</h1></div>
+        <div class="topbar-right"><button class="icon-btn" id="theme-toggle"></button><div class="user-menu"><div class="avatar">AD</div><div class="user-info"><span class="user-name">Admin User</span><span class="user-role">Fleet Manager</span></div></div></div>
+      </header>
+      <main class="content">
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">Trip / Shipment History</h2></div>
+          <div class="card-body">
+            <div class="filters-bar">
+              <input type="search" class="form-input" id="search-input" placeholder="Search trip ID, route, customer..." />
+              <select class="form-select" id="filter-status">
+                <option value="">All Statuses</option>
+                <option>Scheduled</option><option>In Progress</option><option>Completed</option><option>Cancelled</option><option>Delayed</option>
+              </select>
+            </div>
+            <div class="table-wrapper">
+              <table class="data-table">
+                <thead><tr><th>Trip ID</th><th>Route</th><th>Vehicle / Driver</th><th>Status</th><th>Distance</th><th>Fare</th><th>Start</th></tr></thead>
+                <tbody id="tbody"></tbody>
+              </table>
+            </div>
+            <div class="pagination" id="pagination"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="js/data-trips.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    FleetStore.init(); initLayout('trips');
+    document.getElementById('menu-toggle').innerHTML = getIcon('menu');
+    var currentPage = 1, filtered = FleetStore.trips.slice(), pageSize = FleetStore.settings.pageSize || 15;
+    function applyFilters() {
+      var q = document.getElementById('search-input').value.toLowerCase();
+      var status = document.getElementById('filter-status').value;
+      filtered = FleetStore.trips.filter(function (t) {
+        if (status && t.status !== status) return false;
+        if (q) return [t.id, t.origin, t.destination, t.customer, t.vehicleId, t.driverId].some(function (f) { return f && String(f).toLowerCase().indexOf(q) !== -1; });
+        return true;
+      });
+      currentPage = 1; render();
+    }
+    function render() {
+      var pg = FleetUtils.paginate(filtered, currentPage, pageSize);
+      document.getElementById('tbody').innerHTML = pg.items.length ? pg.items.map(function (t) {
+        return '<tr><td class="font-medium">' + t.id + '</td><td>' + t.origin + ' → ' + t.destination + '</td>' +
+          '<td><div class="text-sm">' + t.vehicleId + '</div><div class="text-sm text-muted">' + t.driverId + '</div></td>' +
+          '<td>' + FleetUtils.statusBadge(t.status) + '</td><td>' + FleetUtils.formatNumber(t.distanceKm) + ' km</td>' +
+          '<td>' + FleetUtils.formatCurrency(t.fare) + '</td><td class="text-sm">' + FleetUtils.formatDateTime(t.startTime) + '</td></tr>';
+      }).join('') : '<tr><td colspan="7"><div class="empty-state">No trips found</div></td></tr>';
+      renderPagination(document.getElementById('pagination'), pg, function (p) { currentPage = p; render(); });
+    }
+    document.getElementById('search-input').addEventListener('input', FleetUtils.debounce(applyFilters, 250));
+    document.getElementById('filter-status').addEventListener('change', applyFilters);
+    applyFilters();
+  </script>
+</body>
+</html>

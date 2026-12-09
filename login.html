@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — SwiftFleet Logistics</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="auth-logo">SF</div>
+        <h1>SwiftFleet Logistics</h1>
+        <p>Sign in to your fleet management account</p>
+      </div>
+      <div class="auth-body">
+        <div class="auth-error" id="auth-error"></div>
+        <form id="login-form" autocomplete="on">
+          <div class="form-group">
+            <label class="form-label" for="email">Email address</label>
+            <input class="form-input" type="email" id="email" name="email" placeholder="admin@swiftfleet.com" required value="admin@swiftfleet.com" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="password">Password</label>
+            <input class="form-input" type="password" id="password" name="password" placeholder="Enter password" required value="admin123" />
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" id="btn-login">Sign In</button>
+        </form>
+        <div class="demo-creds">
+          <strong>Demo credentials</strong><br>
+          Email: <strong>admin@swiftfleet.com</strong><br>
+          Password: <strong>admin123</strong>
+        </div>
+        <p style="text-align:center;margin-top:1.25rem;font-size:0.9rem;color:var(--text-muted);">
+          Don't have an account?
+          <a href="signup.html" style="color:var(--primary);font-weight:600;">Sign Up</a>
+          &nbsp;·&nbsp;
+          <a href="index.html" style="color:var(--primary);font-weight:600;">Skip to Dashboard</a>
+        </p>
+      </div>
+      <div class="auth-footer">&copy; 2026 SwiftFleet Logistics</div>
+    </div>
+  </div>
+
+  <script src="js/auth.js"></script>
+  <script>
+    FleetAuth.ensureDefaultUser();
+    document.getElementById('login-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var errorEl = document.getElementById('auth-error');
+      errorEl.classList.remove('show');
+      errorEl.textContent = '';
+      var result = FleetAuth.login(
+        document.getElementById('email').value,
+        document.getElementById('password').value
+      );
+      if (result.ok) {
+        window.location.href = 'index.html';
+      } else {
+        errorEl.textContent = result.error || 'Login failed';
+        errorEl.classList.add('show');
+      }
+    });
+  </script>
+</body>
+</html>

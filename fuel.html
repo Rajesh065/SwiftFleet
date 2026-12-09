@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  
+  <script src="js/auth-guard.js"></script>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fuel Logs — SwiftFleet Logistics</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+  <div class="app-layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header"><div class="sidebar-logo">SF</div><div><div class="sidebar-title" data-company-name>SwiftFleet</div><div class="sidebar-subtitle">Logistics OS</div></div></div>
+      <nav class="sidebar-nav" id="sidebar-nav"></nav>
+    </aside>
+    <div class="main-content">
+      <header class="topbar">
+        <div class="topbar-left"><button class="menu-toggle icon-btn" id="menu-toggle"></button><h1 class="page-title">Fuel Logs</h1></div>
+        <div class="topbar-right"><button class="icon-btn" id="theme-toggle"></button><div class="user-menu"><div class="avatar">AD</div><div class="user-info"><span class="user-name">Admin User</span><span class="user-role">Fleet Manager</span></div></div></div>
+      </header>
+      <main class="content">
+        <div class="stats-grid mb-4" id="fuel-stats"></div>
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">Fuel Consumption Logs</h2></div>
+          <div class="card-body">
+            <div class="filters-bar">
+              <input type="search" class="form-input" id="search-input" placeholder="Search vehicle, station..." />
+            </div>
+            <div class="table-wrapper">
+              <table class="data-table">
+                <thead><tr><th>ID</th><th>Vehicle</th><th>Date</th><th>Liters</th><th>Cost/L</th><th>Total</th><th>Station</th><th>Location</th></tr></thead>
+                <tbody id="tbody"></tbody>
+              </table>
+            </div>
+            <div class="pagination" id="pagination"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="js/data-fuel.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    FleetStore.init(); initLayout('fuel');
+    document.getElementById('menu-toggle').innerHTML = getIcon('menu');
+    var totalLiters = FleetStore.fuel.reduce(function (s, f) { return s + f.liters; }, 0);
+    var totalCost = FleetStore.fuel.reduce(function (s, f) { return s + f.totalCost; }, 0);
+    document.getElementById('fuel-stats').innerHTML =
+      '<div class="stat-card"><div class="stat-icon teal">' + getIcon('fuel') + '</div><div class="stat-content"><div class="stat-label">Total Logs</div><div class="stat-value">' + FleetUtils.formatNumber(FleetStore.fuel.length) + '</div></div></div>' +
+      '<div class="stat-card"><div class="stat-icon amber">' + getIcon('fuel') + '</div><div class="stat-content"><div class="stat-label">Total Liters</div><div class="stat-value">' + FleetUtils.formatNumber(Math.round(totalLiters)) + '</div></div></div>' +
+      '<div class="stat-card"><div class="stat-icon blue">' + getIcon('fuel') + '</div><div class="stat-content"><div class="stat-label">Total Spend</div><div class="stat-value">' + FleetUtils.formatCurrency(totalCost) + '</div></div></div>';
+    var currentPage = 1, filtered = FleetStore.fuel.slice(), pageSize = FleetStore.settings.pageSize || 15;
+    function applyFilters() {
+      var q = document.getElementById('search-input').value.toLowerCase();
+      filtered = q ? FleetStore.fuel.filter(function (f) {
+        return [f.id, f.vehicleId, f.station, f.location, f.filledBy].some(function (x) { return x && String(x).toLowerCase().indexOf(q) !== -1; });
+      }) : FleetStore.fuel.slice();
+      currentPage = 1; render();
+    }
+    function render() {
+      var pg = FleetUtils.paginate(filtered, currentPage, pageSize);
+      document.getElementById('tbody').innerHTML = pg.items.length ? pg.items.map(function (f) {
+        return '<tr><td class="font-medium">' + f.id + '</td><td>' + f.vehicleId + '</td><td class="text-sm">' + FleetUtils.formatDateTime(f.date) + '</td>' +
+          '<td>' + f.liters + ' L</td><td>₹' + f.costPerLiter + '</td><td>' + FleetUtils.formatCurrency(f.totalCost) + '</td>' +
+          '<td>' + f.station + '</td><td>' + f.location + '</td></tr>';
+      }).join('') : '<tr><td colspan="8"><div class="empty-state">No logs found</div></td></tr>';
+      renderPagination(document.getElementById('pagination'), pg, function (p) { currentPage = p; render(); });
+    }
+    document.getElementById('search-input').addEventListener('input', FleetUtils.debounce(applyFilters, 250));
+    applyFilters();
+  </script>
+</body>
+</html>

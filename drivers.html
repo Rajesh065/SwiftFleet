@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  
+  <script src="js/auth-guard.js"></script>
+<meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Drivers — SwiftFleet Logistics</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+  <div class="app-layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header"><div class="sidebar-logo">SF</div><div><div class="sidebar-title" data-company-name>SwiftFleet</div><div class="sidebar-subtitle">Logistics OS</div></div></div>
+      <nav class="sidebar-nav" id="sidebar-nav"></nav>
+    </aside>
+    <div class="main-content">
+      <header class="topbar">
+        <div class="topbar-left"><button class="menu-toggle icon-btn" id="menu-toggle"></button><h1 class="page-title">Drivers</h1></div>
+        <div class="topbar-right"><button class="icon-btn" id="theme-toggle"></button><div class="user-menu"><div class="avatar">AD</div><div class="user-info"><span class="user-name">Admin User</span><span class="user-role">Fleet Manager</span></div></div></div>
+      </header>
+      <main class="content">
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">Driver Directory</h2>
+            <button class="btn btn-primary" id="btn-add"><span id="plus-icon"></span> Add Driver</button></div>
+          <div class="card-body">
+            <div class="filters-bar">
+              <input type="search" class="form-input" id="search-input" placeholder="Search name, phone, license..." />
+              <select class="form-select" id="filter-status">
+                <option value="">All Statuses</option><option>Active</option><option>On Leave</option><option>Inactive</option><option>Suspended</option>
+              </select>
+            </div>
+            <div class="table-wrapper">
+              <table class="data-table">
+                <thead><tr><th>Driver</th><th>Contact</th><th>License</th><th>Status</th><th>Rating</th><th>Trips</th><th>Actions</th></tr></thead>
+                <tbody id="tbody"></tbody>
+              </table>
+            </div>
+            <div class="pagination" id="pagination"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <div class="modal-header"><h3 class="modal-title" id="modal-title">Add Driver</h3><button class="icon-btn" id="modal-close"></button></div>
+      <div class="modal-body">
+        <form id="form">
+          <input type="hidden" id="d-id" />
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Full Name</label><input class="form-input" id="d-name" required /></div>
+            <div class="form-group"><label class="form-label">Phone</label><input class="form-input" id="d-phone" required /></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Email</label><input class="form-input" id="d-email" type="email" /></div>
+            <div class="form-group"><label class="form-label">License Number</label><input class="form-input" id="d-license" /></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Status</label>
+              <select class="form-select" id="d-status"><option>Active</option><option>On Leave</option><option>Inactive</option><option>Suspended</option></select>
+            </div>
+            <div class="form-group"><label class="form-label">City</label><input class="form-input" id="d-city" /></div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="modal-cancel">Cancel</button>
+        <button class="btn btn-primary" id="modal-save">Save</button>
+      </div>
+    </div>
+  </div>
+  <script src="js/data-drivers.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    FleetStore.init(); initLayout('drivers');
+    document.getElementById('menu-toggle').innerHTML = getIcon('menu');
+    document.getElementById('plus-icon').innerHTML = getIcon('plus');
+    document.getElementById('modal-close').innerHTML = getIcon('x');
+    var currentPage = 1, filtered = FleetStore.drivers.slice(), pageSize = FleetStore.settings.pageSize || 15;
+    function applyFilters() {
+      var q = document.getElementById('search-input').value.toLowerCase();
+      var status = document.getElementById('filter-status').value;
+      filtered = FleetStore.drivers.filter(function (d) {
+        if (status && d.status !== status) return false;
+        if (q) return [d.name, d.phone, d.email, d.licenseNumber, d.city].some(function (f) { return f && String(f).toLowerCase().indexOf(q) !== -1; });
+        return true;
+      });
+      currentPage = 1; render();
+    }
+    function render() {
+      var pg = FleetUtils.paginate(filtered, currentPage, pageSize);
+      var tbody = document.getElementById('tbody');
+      tbody.innerHTML = pg.items.length ? pg.items.map(function (d) {
+        return '<tr><td><div class="font-medium">' + d.name + '</div><div class="text-sm text-muted">' + d.id + '</div></td>' +
+          '<td><div>' + d.phone + '</div><div class="text-sm text-muted">' + (d.email || '') + '</div></td>' +
+          '<td>' + (d.licenseNumber || '—') + '</td><td>' + FleetUtils.statusBadge(d.status) + '</td>' +
+          '<td>★ ' + d.rating + '</td><td>' + FleetUtils.formatNumber(d.totalTrips) + '</td>' +
+          '<td><button class="btn btn-ghost btn-icon btn-edit" data-id="' + d.id + '">' + getIcon('edit') + '</button> ' +
+          '<button class="btn btn-ghost btn-icon btn-delete" data-id="' + d.id + '">' + getIcon('trash') + '</button></td></tr>';
+      }).join('') : '<tr><td colspan="7"><div class="empty-state">No drivers found</div></td></tr>';
+      renderPagination(document.getElementById('pagination'), pg, function (p) { currentPage = p; render(); });
+      tbody.querySelectorAll('.btn-edit').forEach(function (b) { b.addEventListener('click', function () { openModal(b.getAttribute('data-id')); }); });
+      tbody.querySelectorAll('.btn-delete').forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (confirm('Delete driver?')) {
+            FleetStore.drivers = FleetStore.drivers.filter(function (d) { return d.id !== b.getAttribute('data-id'); });
+            FleetStore.persist('drivers'); FleetUtils.toast('Driver deleted', 'success'); applyFilters();
+          }
+        });
+      });
+    }
+    function openModal(id) {
+      var modal = document.getElementById('modal');
+      if (id) {
+        var d = FleetStore.drivers.find(function (x) { return x.id === id; });
+        document.getElementById('modal-title').textContent = 'Edit Driver';
+        document.getElementById('d-id').value = d.id;
+        document.getElementById('d-name').value = d.name;
+        document.getElementById('d-phone').value = d.phone;
+        document.getElementById('d-email').value = d.email || '';
+        document.getElementById('d-license').value = d.licenseNumber || '';
+        document.getElementById('d-status').value = d.status;
+        document.getElementById('d-city').value = d.city || '';
+      } else {
+        document.getElementById('modal-title').textContent = 'Add Driver';
+        document.getElementById('form').reset(); document.getElementById('d-id').value = '';
+      }
+      modal.classList.add('open');
+    }
+    function closeModal() { document.getElementById('modal').classList.remove('open'); }
+    document.getElementById('btn-add').addEventListener('click', function () { openModal(null); });
+    document.getElementById('modal-close').addEventListener('click', closeModal);
+    document.getElementById('modal-cancel').addEventListener('click', closeModal);
+    document.getElementById('modal').addEventListener('click', function (e) { if (e.target.id === 'modal') closeModal(); });
+    document.getElementById('modal-save').addEventListener('click', function () {
+      var id = document.getElementById('d-id').value;
+      var data = {
+        name: document.getElementById('d-name').value.trim(),
+        phone: document.getElementById('d-phone').value.trim(),
+        email: document.getElementById('d-email').value.trim(),
+        licenseNumber: document.getElementById('d-license').value.trim(),
+        status: document.getElementById('d-status').value,
+        city: document.getElementById('d-city').value.trim()
+      };
+      if (!data.name || !data.phone) { FleetUtils.toast('Name and phone required', 'error'); return; }
+      if (id) {
+        var idx = FleetStore.drivers.findIndex(function (d) { return d.id === id; });
+        if (idx >= 0) FleetStore.drivers[idx] = Object.assign({}, FleetStore.drivers[idx], data);
+        FleetUtils.toast('Driver updated', 'success');
+      } else {
+        FleetStore.drivers.unshift(Object.assign({
+          id: FleetUtils.generateId('DRV'), licenseExpiry: new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10),
+          experienceYears: 1, rating: 4.0, totalTrips: 0, joiningDate: new Date().toISOString().slice(0, 10),
+          bloodGroup: 'O+', emergencyContact: data.phone, vehicleAssigned: null, address: ''
+        }, data));
+        FleetUtils.toast('Driver added', 'success');
+      }
+      FleetStore.persist('drivers'); closeModal(); applyFilters();
+    });
+    document.getElementById('search-input').addEventListener('input', FleetUtils.debounce(applyFilters, 250));
+    document.getElementById('filter-status').addEventListener('change', applyFilters);
+    applyFilters();
+  </script>
+</body>
+</html>
